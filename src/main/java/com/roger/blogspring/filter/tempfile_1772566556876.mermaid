@@ -1,0 +1,43 @@
+sequenceDiagram
+    participant Client as 客户端
+    participant FilterChain as Servlet 过滤器链
+    participant SFChain as Spring Security<br/>过滤器链
+    participant JwtFilter as JwtAuthenticationFilter
+    participant SecurityCtx as SecurityContext
+    participant Controller as Controller
+
+    Note over Client,Controller: 阶段一：启用 Spring Security 过滤器链
+    Client->>FilterChain: HTTP Request + Bearer Token
+    FilterChain->>SFChain: 转发请求 (DelegatingFilterProxy)
+    
+    Note over Client,Controller: 阶段二：JWT 认证处理
+    SFChain->>JwtFilter: 执行 JwtAuthenticationFilter
+    
+    alt Header 中包含有效 Token
+        JwtFilter->>JwtFilter: 1. 提取 Authorization Header
+        JwtFilter->>JwtFilter: 2. 解析 Bearer 前缀后的 Token
+        JwtFilter->>JwtFilter: 3. 调用 JwtUtil.validateToken()
+        JwtFilter->>JwtFilter: 4. 解析用户名、用户 ID、角色
+        JwtFilter->>JwtFilter: 5. 创建 UsernamePasswordAuthenticationToken
+        JwtFilter->>SecurityCtx: 6. 设置到 SecurityContext
+        Note over SecurityCtx: 认证状态=已认证<br/>Principal=用户名<br/>Authorities=[角色]
+    else 无 Token 或 Token 无效
+        JwtFilter->>JwtFilter: 跳过认证设置
+        Note over SecurityCtx: 认证状态=匿名
+    end
+    
+    JwtFilter->>Controller: 继续过滤器链，到达业务逻辑
+    
+    Note over Client,Controller: 阶段三：授权检查
+    Controller->>SFChain: 执行@PreAuthorize 或 URL 规则
+    SFChain->>SecurityCtx: 检查当前认证状态
+    
+    alt 需要认证但 SecurityContext 为空
+        SFChain-->>Client: 返回 401 Unauthorized
+    else 角色不匹配
+        SFChain-->>Client: 返回 403 Forbidden
+    else 认证成功
+        SFChain->>Controller: 允许访问
+        Controller->>Controller: 执行业务逻辑
+        Controller-->>Client: 返回响应数据
+    end

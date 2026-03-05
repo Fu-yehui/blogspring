@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.roger.blogspring.dao.CommentDao">
+
+    <!-- Comment结果映射 -->
+    <resultMap id="CommentResultMap" type="com.roger.blogspring.entity.Comment">
+        <id property="id" column="id"/>
+        <result property="content" column="content"/>
+        <result property="articleId" column="article_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="status" column="status"/>
+        <result property="createdTime" column="created_time"/>
+    </resultMap>
+
+    <!-- 查询评论数量 -->
+    <select id="queryCountByArticleId" parameterType="Long" resultType="int">
+        SELECT COUNT(*)
+        FROM comment
+        WHERE article_id = #{articleId} AND status = 1
+    </select>
+    <!-- 查询根评论数量 -->
+    <select id="countRootCommentsByArticleId" parameterType="Long" resultType="int">
+        SELECT COUNT(*)
+        FROM comment
+        WHERE article_id = #{articleId} AND status = 1 AND parent_id IS NULL
+    </select>
+    <!-- 查询子评论数量 -->
+    <select id="countChildrenCommentByParentId" parameterType="Long" resultType="int">
+        SELECT COUNT(*)
+        FROM comment
+        WHERE parent_id = #{parentId} AND status = 1
+    </select>
+
+    <!-- 查询文章所有评论列表 -->
+    <select id="queryAllCommentsByArticle" parameterType="Long" resultMap="CommentResultMap">
+        SELECT id, content, article_id, user_id, parent_id, status, created_time
+        FROM comment
+        WHERE article_id = #{articleId} AND status = 1
+        <if test="orderByClause != null and orderByClause != ''">${orderByClause}</if>
+        LIMIT #{offset},#{size}
+    </select>
+    <!-- 查询文章根评论列表 -->
+    <select id="queryRootCommentsByArticleId" parameterType="Long" resultMap="CommentResultMap">
+        SELECT id, content, article_id, user_id, parent_id, status, created_time
+        FROM comment
+        WHERE article_id = #{articleId} AND status = 1 AND parent_id IS NULL
+        <if test="orderByClause != null and orderByClause != ''">${orderByClause}</if>
+        LIMIT #{offset},#{size}
+    </select>
+    <!-- 查询文章子评论列表 -->
+    <select id="queryChildrenCommentsByParentId"  resultMap="CommentResultMap">
+        SELECT id, content, article_id, user_id, parent_id, status, created_time
+        FROM comment
+        WHERE parent_id = #{parentId} AND status = 1
+        ORDER BY created_time ASC
+        LIMIT #{offset},#{size}
+    </select>
+
+    <!-- 根据ID查询评论 -->
+    <select id="getById" parameterType="Long" resultMap="CommentResultMap">
+        SELECT id, content, article_id, user_id, parent_id, status, created_time
+        FROM comment
+        WHERE id = #{id}
+    </select>
+
+    <!-- 保存评论 -->
+    <insert id="save" parameterType="com.roger.blogspring.entity.Comment">
+        INSERT INTO comment (content, article_id, user_id, parent_id, status, created_time)
+        VALUES (#{content}, #{articleId}, #{userId}, #{parentId}, #{status}, NOW())
+    </insert>
+
+    <!-- 更新评论状态 -->
+    <update id="updateStatus">
+        UPDATE comment
+        SET status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 删除评论 -->
+    <delete id="delete" parameterType="Long">
+        DELETE FROM comment
+        WHERE id = #{id}
+    </delete>
+
+    <!-- 获取待审核评论列表 -->
+    <select id="getPendingComments" resultMap="CommentResultMap">
+        SELECT id, content, article_id, user_id, parent_id, status, created_time
+        FROM comment
+        WHERE status = 0
+        ORDER BY created_time DESC
+    </select>
+
+</mapper>

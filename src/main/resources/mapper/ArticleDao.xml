@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.roger.blogspring.dao.ArticleDao">
+
+
+
+
+    <select id="queryPreview" resultType="com.roger.blogspring.entity.Article">
+
+        SELECT a.id,
+        a.title,
+        a.summary,
+        a.created_time,
+        a.updated_time,
+        a.user_id,
+        a.view_count,
+        a.like_count,
+        a.cover_image,
+        a.comment_count
+        FROM article a
+        LEFT JOIN user u ON a.user_id = u.id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (a.title LIKE CONCAT('%', #{keyword}, '%') 
+                     OR a.summary LIKE CONCAT('%', #{keyword}, '%') 
+                     OR a.content LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="categoryId != null">
+                AND a.category_id = #{categoryId}
+            </if>
+            <if test="tagIds != null and tagIds.length > 0">
+                AND a.id IN (SELECT DISTINCT at.article_id 
+                           FROM article_tag at 
+                           WHERE at.tag_id IN 
+                           <foreach collection="tagIds" item="tagId" open="(" separator="," close=")">
+                               #{tagId}
+                           </foreach>)
+            </if>
+            AND a.status = 1
+        </where>
+        <if test="orderByClause != null and orderByClause != ''">
+            ${orderByClause}
+        </if>
+        LIMIT #{offset}, #{limit}
+
+    </select>
+
+    <select id="count" resultType="Integer">
+
+        SELECT count(*)
+        FROM article a
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (a.title LIKE CONCAT('%', #{keyword}, '%')
+                OR a.summary LIKE CONCAT('%', #{keyword}, '%')
+                OR a.content LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="categoryId != null">
+                AND a.category_id = #{categoryId}
+            </if>
+            <if test="tagIds != null and tagIds.length > 0">
+                AND a.id IN (SELECT DISTINCT at.article_id
+                FROM article_tag at
+                WHERE at.tag_id IN
+                <foreach collection="tagIds" item="tagId" open="(" separator="," close=")">
+                    #{tagId}
+                </foreach>)
+            </if>
+            AND a.status = 1
+        </where>
+
+
+    </select>
+
+    <select id="queryById" resultType="com.roger.blogspring.entity.Article">
+
+    SELECT a.id,
+    a.title,
+    a.summary,
+    a.content,
+    a.cover_image,
+    a.created_time,
+    a.updated_time,
+    a.user_id,
+    a.category_id,
+    a.view_count,
+    a.like_count,
+    a.cover_image,
+    a.comment_count
+    FROM article a
+    where id=#{id}
+    </select>
+    <select id="queryByIds" resultType="com.roger.blogspring.entity.Article">
+
+        SELECT a.id,
+        a.title,
+        a.summary,
+        a.content,
+        a.cover_image,
+        a.created_time,
+        a.updated_time,
+        a.user_id,
+        a.category_id,
+        a.view_count,
+        a.like_count,
+        a.cover_image,
+        a.comment_count
+        FROM article a
+        WHERE a.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <insert id="insert" parameterType="com.roger.blogspring.entity.Article" useGeneratedKeys="true" keyColumn = "id" keyProperty="id">
+    INSERT INTO article(title,summary,content,cover_image,user_id,category_id,status,created_time,updated_time)
+    VALUES(#{title},#{summary},#{content},#{coverImage},#{userId},#{categoryId},#{status},#{createdTime},#{updatedTime})
+    </insert>
+
+    <update id="update" parameterType="com.roger.blogspring.entity.Article">
+    UPDATE article
+    set title=#{title},summary=#{summary},content=#{content},cover_image=#{coverImage},category_id=#{categoryId},updated_time=#{updatedTime}
+    where id=#{id}
+    </update>
+    <delete id="deleteById">
+            DELETE FROM article where id=#{id}
+    </delete>
+    <select id="getCoverImageById" resultType="java.lang.String">
+            SELECT cover_image FROM article where id=#{id}
+    </select>
+    <update id="incrementViewCount" >
+        UPDATE article
+        SET view_count = view_count + #{viewIncrement}
+        WHERE id = #{id}
+    </update>
+    <update id="incrementLikeCount" >
+        UPDATE article
+        SET like_count = like_count + #{likeIncrement}
+        WHERE id = #{id}
+    </update>
+</mapper>

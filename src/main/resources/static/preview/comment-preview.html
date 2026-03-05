@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多层嵌套评论结构预览</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 20px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 24px;
+            text-align: center;
+        }
+        
+        .comment-list {
+            margin-top: 20px;
+        }
+        
+        .comment-item {
+            border-bottom: 1px solid #e8e8e8;
+            padding: 16px 0;
+        }
+        
+        .comment-item:last-child {
+            border-bottom: none;
+        }
+        
+        .comment-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #1890ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            margin-right: 12px;
+            flex-shrink: 0;
+        }
+        
+        .user-info {
+            flex: 1;
+        }
+        
+        .username {
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+        
+        .create-time {
+            font-size: 12px;
+            color: #999;
+            margin-top: 2px;
+        }
+        
+        .comment-content {
+            margin-left: 52px;
+            color: #333;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+        
+        .comment-actions {
+            margin-left: 52px;
+            margin-top: 8px;
+            display: flex;
+            gap: 16px;
+        }
+        
+        .action-btn {
+            background: none;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            font-size: 13px;
+            padding: 0;
+        }
+        
+        .action-btn:hover {
+            color: #1890ff;
+        }
+        
+        .like-count {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        /* 子评论样式 */
+        .children-comments {
+            margin-left: 52px;
+            margin-top: 12px;
+            padding-left: 16px;
+            border-left: 2px solid #f0f0f0;
+        }
+        
+        .child-comment {
+            background: #fafafa;
+            border-radius: 4px;
+            padding: 12px;
+            margin-bottom: 8px;
+        }
+        
+        .child-comment:last-child {
+            margin-bottom: 0;
+        }
+        
+        .reply-to {
+            color: #1890ff;
+            font-size: 13px;
+            margin-left: 4px;
+        }
+        
+        .deep-level {
+            margin-left: 24px;
+        }
+        
+        .level-indicator {
+            display: inline-block;
+            padding: 2px 8px;
+            background: #e6f7ff;
+            color: #1890ff;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-left: 8px;
+        }
+        
+        .data-structure {
+            background: #f6f8fa;
+            border: 1px solid #e1e4e8;
+            border-radius: 6px;
+            padding: 16px;
+            margin-top: 30px;
+            overflow-x: auto;
+        }
+        
+        .data-structure pre {
+            margin: 0;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            color: #24292e;
+        }
+        
+        .legend {
+            margin-top: 20px;
+            padding: 16px;
+            background: #fffbe6;
+            border: 1px solid #ffe58f;
+            border-radius: 4px;
+        }
+        
+        .legend-title {
+            font-weight: 600;
+            color: #d48806;
+            margin-bottom: 8px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+            font-size: 13px;
+            color: #666;
+        }
+        
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 多层嵌套评论结构预览</h1>
+        
+        <div class="comment-list">
+            <!-- 根评论 1 -->
+            <div class="comment-item">
+                <div class="comment-header">
+                    <div class="avatar">读</div>
+                    <div class="user-info">
+                        <div class="username">读者小明</div>
+                        <div class="create-time">2026-03-02 10:30:00</div>
+                    </div>
+                    <span class="level-indicator">楼主</span>
+                </div>
+                <div class="comment-content">
+                    这篇文章写得真好！对 Spring Boot 的理解更深刻了，感谢作者分享！👍
+                </div>
+                <div class="comment-actions">
+                    <button class="action-btn">回复</button>
+                    <div class="action-btn like-count">
+                        <span>👍</span>
+                        <span>12</span>
+                    </div>
+                </div>
+                
+                <!-- 子评论（直接回复根评论） -->
+                <div class="children-comments">
+                    <div class="child-comment">
+                        <div class="comment-header">
+                            <div class="avatar" style="background: #52c41a;">作</div>
+                            <div class="user-info">
+                                <div class="username">作者</div>
+                                <div class="create-time">2026-03-02 11:00:00</div>
+                            </div>
+                        </div>
+                        <div class="comment-content">
+                            谢谢支持！后续会继续分享更多技术文章 😊
+                        </div>
+                        <div class="comment-actions">
+                            <button class="action-btn">回复</button>
+                            <div class="action-btn like-count">
+                                <span>👍</span>
+                                <span>5</span>
+                            </div>
+                        </div>
+                        
+                        <!-- 二级子评论（回复子评论） -->
+                        <div class="children-comments deep-level">
+                            <div class="child-comment">
+                                <div class="comment-header">
+                                    <div class="avatar" style="background: #722ed1;">读</div>
+                                    <div class="user-info">
+                                        <div class="username">技术达人</div>
+                                        <div class="create-time">2026-03-02 11:30:00</div>
+                                    </div>
+                                </div>
+                                <div class="comment-content">
+                                    <span class="reply-to">@作者</span> 
+                                    请问有关于 Spring Cloud 的分享计划吗？
+                                </div>
+                                <div class="comment-actions">
+                                    <button class="action-btn">回复</button>
+                                    <div class="action-btn like-count">
+                                        <span>👍</span>
+                                        <span>3</span>
+                                    </div>
+                                </div>
+                                
+                                <!-- 三级子评论 -->
+                                <div class="children-comments deep-level">
+                                    <div class="child-comment">
+                                        <div class="comment-header">
+                                            <div class="avatar" style="background: #52c41a;">作</div>
+                                            <div class="user-info">
+                                                <div class="username">作者</div>
+                                                <div class="create-time">2026-03-02 12:00:00</div>
+                                            </div>
+                                        </div>
+                                        <div class="comment-content">
+                                            <span class="reply-to">@技术达人</span> 
+                                            有的，已经在准备了，预计下周发布！
+                                        </div>
+                                        <div class="comment-actions">
+                                            <button class="action-btn">回复</button>
+                                            <div class="action-btn like-count">
+                                                <span>👍</span>
+                                                <span>8</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 另一个直接子评论 -->
+                    <div class="child-comment">
+                        <div class="comment-header">
+                            <div class="avatar" style="background: #fa8c16;">学</div>
+                            <div class="user-info">
+                                <div class="username">学习者</div>
+                                <div class="create-time">2026-03-02 13:00:00</div>
+                            </div>
+                        </div>
+                        <div class="comment-content">
+                            收藏了，慢慢学习！有个问题想问，这个项目用的是哪个版本的 Spring Boot？
+                        </div>
+                        <div class="comment-actions">
+                            <button class="action-btn">回复</button>
+                            <div class="action-btn like-count">
+                                <span>👍</span>
+                                <span>2</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 根评论 2 -->
+            <div class="comment-item">
+                <div class="comment-header">
+                    <div class="avatar" style="background: #eb2f96;">程</div>
+                    <div class="user-info">
+                        <div class="username">程序猿小王</div>
+                        <div class="create-time">2026-03-02 14:00:00</div>
+                    </div>
+                </div>
+                <div class="comment-content">
+                    正好在项目中使用，这个教程太及时了！🎉
+                </div>
+                <div class="comment-actions">
+                    <button class="action-btn">回复</button>
+                    <div class="action-btn like-count">
+                        <span>👍</span>
+                        <span>7</span>
+                    </div>
+                </div>
+                
+                <!-- 子评论 -->
+                <div class="children-comments">
+                    <div class="child-comment">
+                        <div class="comment-header">
+                            <div class="avatar" style="background: #1890ff;">读</div>
+                            <div class="user-info">
+                                <div class="username">吃瓜群众</div>
+                                <div class="create-time">2026-03-02 14:30:00</div>
+                            </div>
+                        </div>
+                        <div class="comment-content">
+                            +1，同样的感受！
+                        </div>
+                        <div class="comment-actions">
+                            <button class="action-btn">回复</button>
+                            <div class="action-btn like-count">
+                                <span>👍</span>
+                                <span>1</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 根评论 3 -->
+            <div class="comment-item">
+                <div class="comment-header">
+                    <div class="avatar" style="background: #13c2c2;">大</div>
+                    <div class="user-info">
+                        <div class="username">大佬级人物</div>
+                        <div class="create-time">2026-03-02 15:00:00</div>
+                    </div>
+                </div>
+                <div class="comment-content">
+                    从架构设计到代码实现都很规范，值得学习！建议可以加上性能优化方面的内容。
+                </div>
+                <div class="comment-actions">
+                    <button class="action-btn">回复</button>
+                    <div class="action-btn like-count">
+                        <span>👍</span>
+                        <span>15</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 数据结构说明 -->
+        <div class="data-structure">
+            <h3 style="margin-bottom: 12px; color: #24292e;">📊 对应的 JSON 数据结构</h3>
+            <pre>{
+  "code": 200,
+  "data": [
+    {
+      "id": 1,
+      "content": "这篇文章写得真好！",
+      "username": "读者小明",
+      "parentId": null,
+      "childrens": {
+        "list": [
+          {
+            "id": 2,
+            "content": "谢谢支持！",
+            "username": "作者",
+            "parentId": 1,
+            "childrens": {
+              "list": [
+                {
+                  "id": 3,
+                  "content": "请问有 Spring Cloud 的分享吗？",
+                  "username": "技术达人",
+                  "parentId": 2,
+                  "childrens": {
+                    "list": [
+                      {
+                        "id": 4,
+                        "content": "有的，已经在准备了",
+                        "username": "作者",
+                        "parentId": 3,
+                        "childrens": {
+                          "list": [],
+                          "total": 0
+                        }
+                      }
+                    ],
+                    "total": 1
+                  }
+                }
+              ],
+              "total": 2
+            }
+          },
+          {
+            "id": 5,
+            "content": "收藏了，有个问题...",
+            "username": "学习者",
+            "parentId": 1,
+            "childrens": {
+              "list": [],
+              "total": 0
+            }
+          }
+        ],
+        "total": 4
+      }
+    }
+    // ... 更多根评论
+  ]
+}</pre>
+        </div>
+        
+        <!-- 图例说明 -->
+        <div class="legend">
+            <div class="legend-title">💡 图例说明</div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #f0f0f0;"></div>
+                <span>白色区域：根评论（直接对文章的评论）</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #fafafa;"></div>
+                <span>浅灰色区域：子评论（对其他评论的回复）</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="border-left: 3px solid #f0f0f0; width: 20px;"></div>
+                <span>左侧竖线：表示层级关系，越往右层级越深</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #e6f7ff;"></div>
+                <span>蓝色标签：标记特殊身份（如楼主、作者等）</span>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
