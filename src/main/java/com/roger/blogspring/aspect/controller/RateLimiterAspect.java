@@ -10,12 +10,15 @@ import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.aspectj.lang.annotation.Pointcut;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import javax.annotation.PostConstruct;
 import javax.servlet.http.HttpServletRequest;
+
+import java.util.Arrays;
+import java.util.List;
 
 import static com.roger.blogspring.constant.CachaKeyPrefixEnum.IP_RATE_LIMIT;
 
@@ -30,10 +33,14 @@ import static com.roger.blogspring.constant.CachaKeyPrefixEnum.IP_RATE_LIMIT;
  */
 @Aspect
 @Component
-public class RateLimitAspect {
+public class RateLimiterAspect {
 
     @Autowired
     private RedisUtil redisUtil;
+
+    @Autowired
+    private RedisScript<Long> limitScript; // 注入刚才配置的脚本
+
 
     @Pointcut("@annotation(com.roger.blogspring.annotation.RateLimit)")
     public void rateLimitPointCut() {}
@@ -53,11 +60,11 @@ public class RateLimitAspect {
         String className = joinPoint.getSignature().getDeclaringTypeName();
         String methodName = joinPoint.getSignature().getName();
         String key = IP_RATE_LIMIT.getKey()+className+":"+methodName+":"+ip;
-        Long count = redisUtil.increment(key);
-        if(count == 1){
-            redisUtil.expire(key,timeout);
-        }
-        if(count > maxRequests){
+        List<String> keys = Arrays.asList(key);
+        System.out.println("执行lua: "+limitScript.getScriptAsString()+" keys: "+keys+" max: "+maxRequests+" timeout: "+timeout);
+        Long result = redisUtil.executeRateLimit(limitScript, keys,  maxRequests, timeout);
+        // 根据脚本返回结果判断 (假设脚本返回 1 允许，0 拒绝)
+        if( result == null || result != 1L){
             throw new UserException(ErrorCode.RATE_LIMIT);
         }
     }

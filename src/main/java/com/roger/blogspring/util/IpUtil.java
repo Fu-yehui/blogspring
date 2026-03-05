@@ -28,6 +28,16 @@ public class IpUtil {
             ip = ip.split(",")[0].trim();
         }
 
+        // 处理 IPv6 地址，将 0:0:0:0:0:0:0:1 转换为 127.0.0.1
+        if ("0:0:0:0:0:0:0:1".equals(ip) || "::1".equals(ip)) {
+            ip = "127.0.0.1";
+        }
+
+        // 清理 IP 地址中的非法字符（只保留数字、点、冒号）
+        if (ip != null) {
+            ip = ip.replaceAll("[^0-9.:]", "").trim();
+        }
+
         return ip;
     }
 }

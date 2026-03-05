@@ -7,12 +7,16 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.env.Environment;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import org.springframework.scripting.support.ResourceScriptSource;
 
 import javax.annotation.PostConstruct;
 import java.io.FileWriter;
@@ -90,5 +94,16 @@ public class RedisConfig {
 
         template.afterPropertiesSet();
         return template;
+    }
+
+    // 方式一：从文件加载 (推荐，便于管理)
+    @Bean
+    public RedisScript<Long> limitScript() {
+        DefaultRedisScript<Long> redisScript = new DefaultRedisScript<>();
+        // 指定脚本在 resources/lua/ 目录下的路径
+        redisScript.setScriptSource(new ResourceScriptSource(new ClassPathResource("lua/rate_limiter.lua")));
+        // 设置脚本返回值的类型，必须和脚本中 return 的类型匹配
+        redisScript.setResultType(Long.class);
+        return redisScript;
     }
 }
