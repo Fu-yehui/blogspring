@@ -1,5 +1,6 @@
 package com.roger.blogspring.dao;
 
+import com.roger.blogspring.dto.comment.CommentCounter;
 import com.roger.blogspring.dto.comment.CommentQueryCondition;
 import com.roger.blogspring.entity.Comment;
 import org.apache.ibatis.annotations.Mapper;
@@ -21,4 +22,8 @@ public interface CommentDao {
     int countChildrenCommentByParentId(@Param("parentId") Long parentId);
 
     List<Comment> queryAllCommentsByArticle(CommentQueryCondition condition);
+
+    List<Comment> queryChildrenCommentsByRootIds( @Param("ids")List<Long> ids);
+
+    List<CommentCounter> queryCommentCountersByRootCommentIds( @Param("ids")List<Long> ids);
 }

@@ -14,10 +14,12 @@ public class CommentDto {
     private Long userId;
     private String username;
     private Long parentId;
-    private String parentUsername;
     private String userAvatar;
-    private String parentAvatar;
     private int likeCount;
     private String createdTime;
-    private ListDto<CommentDto> childrens;
+    private List<CommentDto> childrens;
+    private Long replyToUserId;
+    private String replyToUsername;
+    private Long rootId;
+    private int replyCount;
 }

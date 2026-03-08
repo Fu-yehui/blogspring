@@ -35,4 +35,7 @@ public class Comment {
     private int status;
     private int likeCount;
     private Date createdTime;
+    private Long replyToUserId;
+    private Long rootId;
+
 }

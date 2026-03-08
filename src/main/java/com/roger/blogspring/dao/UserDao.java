@@ -6,6 +6,9 @@ import com.roger.blogspring.entity.User;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+import java.util.Set;
+
 @Mapper
 public interface UserDao {
 
@@ -18,5 +21,7 @@ public interface UserDao {
 
     public void updateProfile(User user);
     public void updatePassword(User user);
+
+    public Set<User> queryUserByIds( @Param("ids")Set<Long> ids);
 
 }
