@@ -111,65 +111,61 @@ public class CommentServiceImpl implements CommentService {
             }
         });
         Set<Long> allCommentUserIds = new HashSet<>(childrenCommentUserIds);
-        allCommentUserIds.addAll(rootCommentIds);
+        rootComments.stream().map(Comment::getUserId).forEach(allCommentUserIds::add);
         Set<User> users = userDao.queryUserByIds(allCommentUserIds);
-        List<CommentDto> childrenCommentDtos = childrenComments.stream().map(comment -> {
-            return this.convertToChildrenCommentDto(comment, users);
-        }).collect(Collectors.toList());
+        // 使用map来存储用户信息，key=userid,方便直接通过key获取user,避免遍历整个set
+        Map<Long,User> userMap = users.stream().collect(Collectors.toMap(User::getId, user -> user));
+        // 使用map存储子评论，key=rootId,value=子评论列表
+        Map<Long,List<CommentDto>> childrenCommentDtos = childrenComments.stream()
+                .map(comment -> this.convertToChildrenCommentDto(comment, userMap))
+                .collect(Collectors.groupingBy(CommentDto::getRootId));
 
-        List<CommentCounter> commentCounters = commentDao.queryCommentCountersByRootCommentIds(rootCommentIds);
-//        LOGGER.debug("commentCounters:{}", commentCounters);
-//        LOGGER.debug("rootComments:{}", rootComments);
-//        LOGGER.debug("childrenCommentDtos:{}", childrenCommentDtos);
-//        LOGGER.debug("childrenComments:{}", childrenComments);
-//        LOGGER.debug("users:{}", users);
-//        LOGGER.debug("rootCommentIds:{}", rootCommentIds);
+//        List<CommentCounter> commentCounters = commentDao.queryCommentCountersByRootCommentIds(rootCommentIds);
+        Map<Long,Integer> commentCounters = commentDao.queryCommentCountersByRootCommentIds(rootCommentIds).stream()
+                .collect(Collectors.toMap(CommentCounter::getRootCommentId, CommentCounter::getChildrenCommentCount));
 
-        List<CommentDto> rootCommentDtos = rootComments.stream().map(rootComment -> {
-            return this.convertToRootCommentDto(rootComment, users, childrenCommentDtos, commentCounters);
-        }).collect(Collectors.toList());
+        List<CommentDto> rootCommentDtos = rootComments.stream()
+                .map(rootComment -> this.convertToRootCommentDto(rootComment, userMap, childrenCommentDtos, commentCounters))
+                .collect(Collectors.toList());
         return rootCommentDtos;
 
 
     }
 
-    private CommentDto convertToChildrenCommentDto(Comment childrenComment, Set<User> users) {
+    private CommentDto convertToChildrenCommentDto(Comment childrenComment, Map<Long,User> userMap) {
         CommentDto commentDto = new CommentDto();
         commentDto.setId(childrenComment.getId());
         commentDto.setContent(childrenComment.getContent());
         commentDto.setArticleId(childrenComment.getArticleId());
         commentDto.setUserId(childrenComment.getUserId());
-        User user1 = users.stream().filter(user -> user.getId().equals(childrenComment.getUserId())).findFirst().orElse(new DeactivatedUser());
-
+        User user1 = userMap.getOrDefault(childrenComment.getUserId(), new DeactivatedUser());
         commentDto.setUsername(user1.getUsername());
         commentDto.setUserAvatar(handleImage(user1.getAvatar(), ImagePath.USER_AVATAR_IMAGE));
         commentDto.setParentId(childrenComment.getParentId());
         commentDto.setReplyToUserId(childrenComment.getReplyToUserId());
-        User replyToUser = users.stream().filter(user -> user.getId().equals(childrenComment.getReplyToUserId())).findFirst().orElse(new DeactivatedUser());
+        User replyToUser = userMap.getOrDefault(childrenComment.getReplyToUserId(), new DeactivatedUser());
         commentDto.setReplyToUsername(replyToUser.getUsername());
 //        commentDto.setReplyToUserAvatar(handleImage(replyToUser.getAvatar(), ImagePath.USER_AVATAR_IMAGE));
-
         commentDto.setLikeCount(childrenComment.getLikeCount());
         commentDto.setRootId(childrenComment.getRootId());
         commentDto.setCreatedTime(DateUtil.format(childrenComment.getCreatedTime()));
         return commentDto;
     }
 
-    private CommentDto convertToRootCommentDto(Comment rootComment, Set<User> users, List<CommentDto> childrenCommentDtos, List<CommentCounter> commentCounters) {
+    private CommentDto convertToRootCommentDto(Comment rootComment, Map<Long,User> userMap, Map<Long,List<CommentDto>> childrenMap, Map<Long,Integer> countMap) {
         CommentDto commentDto = new CommentDto();
         commentDto.setId(rootComment.getId());
         commentDto.setContent(rootComment.getContent());
         commentDto.setArticleId(rootComment.getArticleId());
         commentDto.setUserId(rootComment.getUserId());
-        User user1 = users.stream().filter(user -> user.getId().equals(rootComment.getUserId())).findFirst().orElse(new DeactivatedUser());
-
+        User user1 = userMap.getOrDefault(rootComment.getUserId(), new DeactivatedUser());
         commentDto.setUsername(user1.getUsername());
         commentDto.setUserAvatar(handleImage(user1.getAvatar(), ImagePath.USER_AVATAR_IMAGE));
         commentDto.setLikeCount(rootComment.getLikeCount());
         commentDto.setCreatedTime(DateUtil.format(rootComment.getCreatedTime()));
-        List<CommentDto> list = childrenCommentDtos.stream().filter(comment -> comment.getRootId().equals(rootComment.getId())).collect(Collectors.toList());
+        List<CommentDto> list = childrenMap.getOrDefault(rootComment.getId(), new ArrayList<>());
         commentDto.setChildrens(list);
-        commentCounters.stream().filter(commentCounter -> commentCounter.getRootCommentId().equals(rootComment.getId())).findFirst().ifPresent(commentCounter -> commentDto.setReplyCount(commentCounter.getChildrenCommentCount()));
+       commentDto.setReplyCount( countMap.getOrDefault(rootComment.getId(), 0));
         return commentDto;
     }
 
