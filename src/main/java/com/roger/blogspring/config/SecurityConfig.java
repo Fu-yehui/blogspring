@@ -38,9 +38,11 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                 // 配置授权规则
                 .authorizeRequests()
                 // 允许匿名访问的接口
-                .antMatchers("/auth/**").permitAll()
+                .antMatchers("/auth/login").permitAll()
                 .antMatchers("/user/register").permitAll()
                 .antMatchers("/article/list/**").permitAll()
+                .antMatchers("/article/viewCount/**").permitAll()
+                .antMatchers("/article/dynamicData/**").permitAll()
                 .antMatchers("/article/detail/**").permitAll()
                 .antMatchers("/article/hot").permitAll()
                 .antMatchers("/category/all/**").permitAll()

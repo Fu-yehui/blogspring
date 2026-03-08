@@ -3,7 +3,7 @@ package com.roger.blogspring.constant;
 public enum ImagePath {
     ARTICLE_COVER_IMAGE("article\\cover\\"),
     USER_AVATAR_IMAGE("user\\avatar\\"),
-    ERROR_IMAGE("error\\error.jpg");
+    ERROR_IMAGE("error\\error.png");
 
     String path;
 

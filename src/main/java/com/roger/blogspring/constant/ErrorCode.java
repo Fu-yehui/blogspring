@@ -12,6 +12,7 @@ public enum ErrorCode {
     NOT_FOUND(404, "资源不存在"),
     INTERNAL_ERROR(500, "服务器内部错误"),
     RATE_LIMIT(429, "请求过于频繁，请稍后再试"),
+    TOKEN_EXPIRED(401, "Token 已过期"),
 
 
     // 业务错误 (2xxx - 用户相关)
@@ -29,6 +30,7 @@ public enum ErrorCode {
     ARTICLE_NOT_FOUND(3001, "文章不存在"),
     CATEGORY_EXISTS(3002, "分类已存在"),
     REPEAT_LIKE(3003, "不能重复点赞"),
+    NOT_CANCEL_LIKE(3004, "无法取消点赞"),
 
     // 验证错误 (4xxx)
     VALIDATION_ERROR(4000, "参数验证失败");
