@@ -26,30 +26,30 @@ import java.io.IOException;
 //@Import(AopConfig.class)
 public class ServiceConfig {
 
-
-    @Autowired
-    private Environment environment;
+//
+//    @Autowired
+//    private Environment environment;
 
     @PostConstruct
     public void init() {
         System.out.println("=== ServiceConfig @PostConstruct init() 方法被调用 ===");
-        System.out.println("ServiceConfig.environment :" + (environment!=null));
-        if(environment!=null) {
-            System.out.println("ServiceConfig.environment.getProperty(\"jdbc.url\") :" + environment.getProperty("jdbc.url","default value"));
-        }
+//        System.out.println("ServiceConfig.environment :" + (environment!=null));
+//        if(environment!=null) {
+//            System.out.println("ServiceConfig.environment.getProperty(\"jdbc.url\") :" + environment.getProperty("jdbc.url","default value"));
+//        }
 
     }
     @Bean
-    public DataSource dataSource() {
+    public DataSource dataSource(Environment environment) {
         HikariDataSource dataSource = new HikariDataSource();
-//        dataSource.setJdbcUrl(environment.getProperty("jdbc.url"));
-//        dataSource.setUsername(environment.getProperty("jdbc.username"));
-//        dataSource.setPassword(environment.getProperty("jdbc.password"));
-//        dataSource.setDriverClassName(environment.getProperty("jdbc.driverClassName"));
-        dataSource.setJdbcUrl("jdbc:mysql://localhost:3306/blogspring?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=UTC");
-        dataSource.setUsername("root");
-        dataSource.setPassword("1234");
-        dataSource.setDriverClassName("com.mysql.cj.jdbc.Driver");
+        dataSource.setJdbcUrl(environment.getProperty("jdbc.url"));
+        dataSource.setUsername(environment.getProperty("jdbc.username"));
+        dataSource.setPassword(environment.getProperty("jdbc.password"));
+        dataSource.setDriverClassName(environment.getProperty("jdbc.driverClassName"));
+//        dataSource.setJdbcUrl("jdbc:mysql://localhost:3306/blogspring?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=UTC&allowMultiQueries=true");
+//        dataSource.setUsername("root");
+//        dataSource.setPassword("1234");
+//        dataSource.setDriverClassName("com.mysql.cj.jdbc.Driver");
         return dataSource;
     }
 
