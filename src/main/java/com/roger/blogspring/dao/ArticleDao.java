@@ -2,6 +2,7 @@ package com.roger.blogspring.dao;
 
 import com.roger.blogspring.entity.Article;
 import com.roger.blogspring.entity.ArticleQueryCondition;
+import com.roger.blogspring.entity.CacheCounter;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -28,6 +29,18 @@ public interface ArticleDao {
     void incrementLikeCount(@Param("id")Long id,@Param("likeIncrement")int likeIncrement);
 
     List<Article> queryByIds(@Param("ids")List<Long> ids);
+
+    void updateDynamicData(@Param("id")Long id,@Param("viewCount")int viewCount,@Param("likeCount")int likeCount,@Param("commentCount")int commentCount);
+    void updateViewCount(@Param("id")Long id,@Param("viewCount")int viewCount);
+    void updateLikeCount(@Param("id")Long id,@Param("likeCount")int likeCount);
+    void updateCommentCount(@Param("id")Long id,@Param("commentCount")int commentCount);
+
+
+    void batchUpdateViewCount(@Param("lists")List<CacheCounter> lists);
+    void batchUpdateLikeCount(@Param("lists")List<CacheCounter> lists);
+    void batchUpdateCommentCount(@Param("lists")List<CacheCounter> lists);
+
+
 
 
     

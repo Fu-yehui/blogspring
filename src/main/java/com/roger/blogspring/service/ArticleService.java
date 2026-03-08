@@ -19,13 +19,24 @@ public interface ArticleService {
 
     public void delete(Long id);
 
-    public void syncViewCount();
+//    public void syncViewCount();
 
     public List<ArticlePreviewDto> hot(String rank,int topN) ;
 
-    public void like(ArticleLikeDto articleLikeDto);
+    public Integer like(Long userId,Long articleId);
+    public Integer cancelLike(Long userId,Long articleId);
+
     public Boolean isLiked(Long userId,Long articleId);
 
-    public void syncLikeCount();
-    
+//    public void syncLikeCount();
+    public void syncDynamicDataToDB();
+
+    public void syncDynamicDataToDBByBatchExecutor();
+
+    public Integer getViewCount(Long articleId);
+
+    public ArticleLikeDto toggleLike(ArticleLikeDto articleLikeDto);
+
+    public DynamicDataDto getDynamicData(Long articleId);
+
 }

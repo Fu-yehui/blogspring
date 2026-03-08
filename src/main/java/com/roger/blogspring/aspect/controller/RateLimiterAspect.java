@@ -20,7 +20,7 @@ import javax.servlet.http.HttpServletRequest;
 import java.util.Arrays;
 import java.util.List;
 
-import static com.roger.blogspring.constant.CachaKeyPrefixEnum.IP_RATE_LIMIT;
+import static com.roger.blogspring.constant.CacheKeyPrefixEnum.IP_RATE_LIMIT;
 
 /**
  * 当前Aspect作用于Controller层，所以需要注册在WebApplicationContext中,也就是RateLimitAspect需要被WebConfig注册

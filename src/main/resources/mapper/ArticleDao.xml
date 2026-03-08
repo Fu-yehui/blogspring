@@ -140,4 +140,59 @@
         SET like_count = like_count + #{likeIncrement}
         WHERE id = #{id}
     </update>
+
+
+    <update id="updateViewCount" >
+        UPDATE article
+        SET view_count = #{viewCount}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateLikeCount" >
+        UPDATE article
+        SET like_count = #{likeCount}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateCommentCount" >
+        UPDATE article
+        SET comment_count = #{commentCount}
+        WHERE id = #{id}
+    </update>
+
+
+    <!-- 批量更新文章viewCount -->
+    <update id="batchUpdateViewCount">
+        <foreach collection="lists" item="item" separator=";">
+            UPDATE article
+            <set>
+                <if test="item.count != null">
+                    view_count = #{item.count}
+                </if>
+            </set>
+            WHERE id = #{item.id}
+        </foreach>
+    </update>
+    <update id="batchUpdateLikeCount">
+        <foreach collection="lists" item="item" separator=";">
+            UPDATE article
+            <set>
+                <if test="item.count != null">
+                    like_count = #{item.count}
+                </if>
+            </set>
+            WHERE id = #{item.id}
+        </foreach>
+    </update>
+    <update id="batchUpdateCommentCount">
+        <foreach collection="lists" item="item" separator=";">
+            UPDATE article
+            <set>
+                <if test="item.count != null">
+                    comment_count = #{item.count}
+                </if>
+            </set>
+            WHERE id = #{item.id}
+        </foreach>
+    </update>
 </mapper>

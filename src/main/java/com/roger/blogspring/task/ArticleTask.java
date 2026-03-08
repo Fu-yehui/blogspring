@@ -15,20 +15,25 @@ public class ArticleTask {
     private ArticleService articleService;
 //    private static final Logger LOGGER = (Logger) LoggerFactory.getLogger(ArticleTask.class);
 
-    /**
-     * 每5分钟同步浏览计数到数据库
-     */
+//    /**
+//     * 每5分钟同步浏览计数到数据库
+//     */
+//    @Scheduled(cron = "0 */5 * * * ?")  // 每 5 分钟
+//    public void syncViewCountToDB() {
+//        System.out.println("开始同步浏览计数到数据库");
+//        articleService.syncViewCount();
+//    }
+//    /**
+//     * 每5分钟同步浏览计数到数据库
+//     */
+//    @Scheduled(cron = "0 */5 * * * ?")  // 每 5 分钟
+//    public void syncLikeCountToDB() {
+//        System.out.println("开始同步点赞计数到数据库");
+//        articleService.syncLikeCount();
+//    }
     @Scheduled(cron = "0 */5 * * * ?")  // 每 5 分钟
-    public void syncViewCountToDB() {
-        System.out.println("开始同步浏览计数到数据库");
-        articleService.syncViewCount();
-    }
-    /**
-     * 每5分钟同步浏览计数到数据库
-     */
-    @Scheduled(cron = "0 */5 * * * ?")  // 每 5 分钟
-    public void syncLikeCountToDB() {
-        System.out.println("开始同步点赞计数到数据库");
-        articleService.syncLikeCount();
+    public void syncDynamicDataToDB() {
+        System.out.println("开始同步动态数据到数据库");
+        articleService.syncDynamicDataToDB();
     }
 }

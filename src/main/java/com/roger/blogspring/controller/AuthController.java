@@ -18,6 +18,8 @@ import javax.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.Map;
 
+import static com.roger.blogspring.constant.ErrorCode.TOKEN_EXPIRED;
+
 @Slf4j
 @RestController
 @RequestMapping("/auth")
@@ -51,7 +53,7 @@ public class AuthController {
     /**
      * 刷新 Token
      */
-    @RequestMapping(value = "/refresh", method = RequestMethod.POST)
+    @RequestMapping(value = "/refreshToken", method = RequestMethod.GET)
     public Result<Map<String, Object>> refresh(HttpServletRequest request) {
         String token = getTokenFromRequest(request);
 
@@ -69,7 +71,7 @@ public class AuthController {
 
             return Result.success("Token 刷新成功", responseData);
         }
-        return Result.error("Token 无效或已过期", null);
+        return Result.error(TOKEN_EXPIRED.getCode(),TOKEN_EXPIRED.getMsg());
     }
 
     private String getTokenFromRequest(HttpServletRequest request) {

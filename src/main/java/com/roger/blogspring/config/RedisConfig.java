@@ -106,4 +106,14 @@ public class RedisConfig {
         redisScript.setResultType(Long.class);
         return redisScript;
     }
+
+    @Bean
+    public RedisScript<Long> likeScript() {
+        DefaultRedisScript<Long> redisScript = new DefaultRedisScript<>();
+        // 指定脚本在 resources/lua/ 目录下的路径
+        redisScript.setScriptSource(new ResourceScriptSource(new ClassPathResource("lua/toggle_article_like.lua")));
+        // 设置脚本返回值的类型，必须和脚本中 return 的类型匹配
+        redisScript.setResultType(Long.class);
+        return redisScript;
+    }
 }

@@ -1,5 +1,6 @@
 package com.roger.blogspring.service.impl;
 
+import com.roger.blogspring.constant.CacheKeyPrefixEnum;
 import com.roger.blogspring.constant.ErrorCode;
 import com.roger.blogspring.constant.ImagePath;
 import com.roger.blogspring.dao.*;
@@ -12,6 +13,11 @@ import com.roger.blogspring.service.ArticleService;
 import com.roger.blogspring.util.DateUtil;
 import com.roger.blogspring.util.ImageUtil;
 import com.roger.blogspring.util.RedisUtil;
+import org.apache.ibatis.session.ExecutorType;
+import org.apache.ibatis.session.SqlSession;
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -21,6 +27,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
+
+import static com.roger.blogspring.constant.CacheKeyPrefixEnum.*;
 
 @Service
 public class ArticleServiceImpl implements ArticleService {
@@ -36,6 +44,10 @@ public class ArticleServiceImpl implements ArticleService {
     private UserDao userDao;
     @Autowired
     private RedisUtil redisUtil;
+    @Autowired
+    private SqlSessionFactory sqlSessionFactory;
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ArticleServiceImpl.class);
     // 热度计算权重系数
     private static final double VIEW_WEIGHT = 0.3;      // 浏览量权重
     private static final double LIKE_WEIGHT = 0.5;      // 点赞数权重
@@ -64,23 +76,69 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
 
+    /* 将article数据分为 静态数据/动态数据：
+    1.标题，内容，摘要等等为静态数据，存放缓存中，1h过期
+     2.浏览量，点赞量，评论量等等为动态数据，存放redis中，每隔5分钟定时任务刷入数据库中
+     每次读取都需要分开读取静态和动态数据，这样方便对动态数据进行更新
+    */
     @Override
 //    @Cacheable(cacheNames = "article_detail", key = "#id")
     public ArticleDetailDto detail(Long id) {
         ArticleDetailDto articleDto = redisUtil.getArticleDetail(id);
+        Article article;
         if (articleDto == null) {
-            Article article = articleDao.queryById(id);
+            // 静态数据已过期或者第一次查询,
+            // 执行将缓存中的动态数据存入数据库,防止出现缓存数据丢失
+            refreshDynamicData(id);
+            // 在redis重新缓存新的动态数据期间，可能会出现新的 数据，所以在setDynamicData时，要考虑有数据的情况
+            article = articleDao.queryById(id);
             if (article != null) {
                 articleDto = convertToDetailDto(article);
                 redisUtil.setArticleDetail(articleDto);
+
+                int viewCount = articleDto.getViewCount();
+                int likeCount = articleDto.getLikeCount();
+                int commentCount = articleDto.getCommentCount();
+                redisUtil.setDynamicData(id, viewCount, likeCount, commentCount);
             } else {
                 throw new UserException(ErrorCode.ARTICLE_NOT_FOUND);
             }
         }
         // 新增浏览量在cache中保存，定时任务刷入数据库中
-        redisUtil.viewIncrement(id);
+        redisUtil.increment(ARTICLE_VIEW_COUNT.getKey(), id);
         updateArticleHotScore(id);
         return articleDto;
+    }
+
+    private void refreshDynamicData(Long id) {
+        Integer viewCount = redisUtil.getDynamicData(ARTICLE_VIEW_COUNT.getKey() + id);
+        Integer likeCount = redisUtil.getDynamicData(ARTICLE_LIKE_COUNT.getKey() + id);
+        Integer commentCount = redisUtil.getDynamicData(ARTICLE_COMMENT_COUNT.getKey() + id);
+        try {
+            if (viewCount != null) {
+                articleDao.updateViewCount(id, viewCount);
+                redisUtil.clearDynamicData(ARTICLE_VIEW_COUNT.getKey() + id);
+            }
+        } catch (Exception e) {
+            System.err.println("刷新viewCount失败，articleId: " + id + " viewCount: " + viewCount + " error: " + e.getMessage());
+        }
+        try {
+            if (likeCount != null) {
+                articleDao.updateLikeCount(id, likeCount);
+                redisUtil.clearDynamicData(ARTICLE_LIKE_COUNT.getKey() + id);
+            }
+        } catch (Exception e) {
+            System.err.println("刷新likeCount失败，articleId: " + id + " likeCount: " + likeCount + " error: " + e.getMessage());
+
+        }
+        try {
+            if (commentCount != null) {
+                articleDao.updateCommentCount(id, commentCount);
+                redisUtil.clearDynamicData(ARTICLE_COMMENT_COUNT.getKey() + id);
+            }
+        } catch (Exception e) {
+            System.err.println("刷新commentCount失败，articleId: " + id + " commentCount: " + commentCount + " error: " + e.getMessage());
+        }
     }
 
     @Override
@@ -115,60 +173,167 @@ public class ArticleServiceImpl implements ArticleService {
         articleDao.deleteById(id);
     }
 
-    @Override
-    public void syncViewCount() {
-        List<CacheCounter> lists = redisUtil.getViewIncrement();
-        lists.stream().forEach(cacheCounter -> articleDao.incrementViewCount(cacheCounter.getId(), cacheCounter.getViewIncrement()));
-        redisUtil.clearViewIncrement();
-    }
+//    @Override
+//    public void syncViewCount() {
+//        List<CacheCounter> lists = redisUtil.getViewIncrement();
+//        lists.stream().forEach(cacheCounter -> articleDao.incrementViewCount(cacheCounter.getId(), cacheCounter.getCount()));
+//        redisUtil.clearViewIncrement();
+//    }
 
     @Override
-    public List<ArticlePreviewDto> hot(String rank,int topN) {
-        List<Long> articleIds = redisUtil.getArticleHotRank(rank,topN);
-        if(articleIds == null || articleIds.size()==0){
+    public List<ArticlePreviewDto> hot(String rank, int topN) {
+        List<Long> articleIds = redisUtil.getArticleHotRank(rank, topN);
+        if (articleIds == null || articleIds.size() == 0) {
             return new ArrayList<>();
-        }else{
+        } else {
             List<Article> articles = articleDao.queryByIds(articleIds);
             return articles.stream().map(this::convertToPreviewDto).collect(Collectors.toList());
         }
     }
 
     @Override
-    public void like(ArticleLikeDto articleLikeDto) {
-        if(articleLikeDto.getArticleId() == null || articleLikeDto.getUserId() == null || articleLikeDto.getIsLiked() == null){
-            throw new UserException(ErrorCode.BAD_REQUEST);
+    public Integer like(Long userId, Long articleId) {
+        if (redisUtil.isArticleLiked(userId, articleId)) {
+            throw new UserException(ErrorCode.REPEAT_LIKE);
         }
-        if(articleLikeDto.getIsLiked()){
-            redisUtil.removeArticleLike(articleLikeDto.getArticleId(), articleLikeDto.getUserId());
-            redisUtil.decrementArticleLikeCount(articleLikeDto.getArticleId());
-        }else{
-            if(!redisUtil.addArticleLike(articleLikeDto.getArticleId(), articleLikeDto.getUserId())){
-                throw new UserException(ErrorCode.REPEAT_LIKE);
-            }
-            redisUtil.incrementArticleLikeCount(articleLikeDto.getArticleId());
+        redisUtil.addArticleLike(userId, articleId);
+        Integer likeCount = redisUtil.incrementAndGet(ARTICLE_LIKE_COUNT.getKey(), articleId);
+        updateArticleHotScore(articleId);
+        return likeCount;
+    }
+
+    @Override
+    public Integer cancelLike(Long userId, Long articleId) {
+        if (redisUtil.isArticleLiked(userId, articleId)) {
+            redisUtil.removeArticleLike(userId, articleId);
+            Integer likeCount = redisUtil.decrementAndGet(ARTICLE_LIKE_COUNT.getKey(), articleId);
+            updateArticleHotScore(articleId);
+            return likeCount;
         }
-        updateArticleHotScore(articleLikeDto.getArticleId());
+        throw new UserException(ErrorCode.NOT_CANCEL_LIKE);
     }
 
     @Override
     public Boolean isLiked(Long userId, Long articleId) {
-        return redisUtil.isArticleLiked(articleId,userId);
+        return redisUtil.isArticleLiked(userId, articleId);
+    }
+
+//    @Override
+//    public void syncLikeCount() {
+//        List<CacheCounter> lists = redisUtil.getLikeIncrement();
+//        lists.stream().forEach(cacheCounter -> articleDao.incrementLikeCount(cacheCounter.getId(), cacheCounter.getCount()));
+//        redisUtil.clearLikeIncrement();
+//    }
+
+    @Override
+    public void syncDynamicDataToDB() {
+        List<CacheCounter> lists = redisUtil.getDynamicDataList(ARTICLE_VIEW_COUNT.getKey());
+        if (lists != null && lists.size() > 0) {
+            articleDao.batchUpdateViewCount(lists);
+        }
+        lists = redisUtil.getDynamicDataList(ARTICLE_COMMENT_COUNT.getKey());
+        if (lists != null && lists.size() > 0) {
+            articleDao.batchUpdateCommentCount(lists);
+        }
+        lists = redisUtil.getDynamicDataList(ARTICLE_LIKE_COUNT.getKey());
+        if (lists != null && lists.size() > 0) {
+            articleDao.batchUpdateLikeCount(lists);
+        }
     }
 
     @Override
-    public void syncLikeCount() {
-        List<CacheCounter> lists = redisUtil.getLikeIncrement();
-        lists.stream().forEach(cacheCounter -> articleDao.incrementLikeCount(cacheCounter.getId(),cacheCounter.getViewIncrement()));
-        redisUtil.clearLikeIncrement();
+    public void syncDynamicDataToDBByBatchExecutor() {
+        List<CacheCounter> lists = redisUtil.getDynamicDataList(ARTICLE_VIEW_COUNT.getKey());
+        batch(ARTICLE_VIEW_COUNT, lists);
+
+        lists = redisUtil.getDynamicDataList(ARTICLE_COMMENT_COUNT.getKey());
+        batch(ARTICLE_COMMENT_COUNT, lists);
+
+        lists = redisUtil.getDynamicDataList(ARTICLE_LIKE_COUNT.getKey());
+        batch(ARTICLE_LIKE_COUNT, lists);
     }
 
-    public void updateArticleHotScore(Long articleId){
-        Article article = articleDao.queryById(articleId);
-        if(article == null){
+    private void batch(CacheKeyPrefixEnum key, List<CacheCounter> list) {
+        if (list == null || list.size() == 0) {
             return;
         }
-        redisUtil.setArticleHotRank("day",articleId,calculateHotScore(article));
+        try (SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH)) {
+            ArticleDao articleDao = sqlSession.getMapper(ArticleDao.class);
+            switch (key) {
+                case ARTICLE_VIEW_COUNT: {
+                    for (CacheCounter cacheCounter : list) {
+                        articleDao.updateViewCount(cacheCounter.getId(), cacheCounter.getCount());
+                    }
+                    break;
+                }
+                case ARTICLE_COMMENT_COUNT: {
+                    for (CacheCounter cacheCounter : list) {
+                        articleDao.updateCommentCount(cacheCounter.getId(), cacheCounter.getCount());
+                    }
+                    break;
+                }
+                case ARTICLE_LIKE_COUNT: {
+                    for (CacheCounter cacheCounter : list) {
+                        articleDao.updateLikeCount(cacheCounter.getId(), cacheCounter.getCount());
+                    }
+                    break;
+                }
+            }
+            sqlSession.commit();
+
+        } catch (Exception e) {
+            System.err.println("批量同步 " + key.getDesc() + " 失败: " + e.getMessage());
+            e.printStackTrace();
+        }
     }
+
+    @Override
+    public Integer getViewCount(Long articleId) {
+        return redisUtil.getDynamicData(ARTICLE_VIEW_COUNT.getKey() + articleId);
+    }
+
+    @Override
+    public ArticleLikeDto toggleLike(ArticleLikeDto articleLikeDto) {
+        Long result = redisUtil.executeLikeToggle(ARTICLE_LIKE_COUNT.getKey() + articleLikeDto.getArticleId(), ARTICLE_LIKE.getKey() + articleLikeDto.getArticleId(), articleLikeDto.getUserId(), articleLikeDto.getIsLiked() ? 1 : 0);
+        if (result == 1L) {
+            articleLikeDto.setIsLiked(false);
+        } else if (result == 2L) {
+            articleLikeDto.setIsLiked(true);
+        } else {
+            LOGGER.warn("点赞操作失败: {}", articleLikeDto);
+            if (articleLikeDto.getIsLiked()) {
+                throw new UserException(ErrorCode.NOT_CANCEL_LIKE);
+            } else {
+                throw new UserException(ErrorCode.REPEAT_LIKE);
+            }
+        }
+        updateArticleHotScore(articleLikeDto.getArticleId());
+        articleLikeDto.setLikeCount(redisUtil.getDynamicData(ARTICLE_LIKE_COUNT.getKey() + articleLikeDto.getArticleId()));
+        return articleLikeDto;
+    }
+
+    @Override
+    public DynamicDataDto getDynamicData(Long articleId) {
+        DynamicDataDto dynamicDataDto = new DynamicDataDto();
+        Integer likeCount = redisUtil.getDynamicData(ARTICLE_LIKE_COUNT.getKey() + articleId);
+        Integer viewCount = redisUtil.getDynamicData(ARTICLE_VIEW_COUNT.getKey() + articleId);
+        Integer commentCount = redisUtil.getDynamicData(ARTICLE_COMMENT_COUNT.getKey() + articleId);
+        dynamicDataDto.setLikeCount(likeCount == null ? 0 : likeCount);
+        dynamicDataDto.setViewCount(viewCount == null ? 0 : viewCount);
+        dynamicDataDto.setCommentCount(commentCount == null ? 0 : commentCount);
+        LOGGER.debug("articleId: {} --dynamicData: {}", articleId,dynamicDataDto);
+        return dynamicDataDto;
+
+    }
+
+    public void updateArticleHotScore(Long articleId) {
+        Article article = articleDao.queryById(articleId);
+        if (article == null) {
+            return;
+        }
+        redisUtil.setArticleHotRank("day", articleId, calculateHotScore(article));
+    }
+
     /**
      * 计算热度分数
      */
@@ -177,9 +342,17 @@ public class ArticleServiceImpl implements ArticleService {
             return 0.0;
         }
 
-        int viewCount = article.getViewCount() != null ? article.getViewCount() : 0;
-        int likeCount = article.getLikeCount() != null ? article.getLikeCount() : 0;
-        int commentCount = article.getCommentCount() != null ? article.getCommentCount() : 0;
+//        int viewCount = article.getViewCount() != null ? article.getViewCount() : 0;
+//        int likeCount = article.getLikeCount() != null ? article.getLikeCount() : 0;
+//        int commentCount = article.getCommentCount() != null ? article.getCommentCount() : 0;
+
+        Integer viewCount = redisUtil.getDynamicData(ARTICLE_VIEW_COUNT.getKey() + article.getId());
+        viewCount = viewCount != null ? viewCount : 0;
+        Integer likeCount = redisUtil.getDynamicData(ARTICLE_LIKE_COUNT.getKey() + article.getId());
+        likeCount = likeCount != null ? likeCount : 0;
+        Integer commentCount = redisUtil.getDynamicData(ARTICLE_COMMENT_COUNT.getKey() + article.getId());
+        commentCount = commentCount != null ? commentCount : 0;
+
 
         double baseScore = viewCount * VIEW_WEIGHT
                 + likeCount * LIKE_WEIGHT

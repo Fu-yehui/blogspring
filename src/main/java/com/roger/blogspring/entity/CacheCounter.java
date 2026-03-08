@@ -5,14 +5,14 @@ import lombok.Data;
 @Data
 public class CacheCounter {
     private Long id;
-    private int viewIncrement;
+    private Integer count;
 
     public CacheCounter() {
     }
 
-    public CacheCounter(Long id, int viewIncrement) {
+    public CacheCounter(Long id, Integer count) {
         this.id = id;
 
-        this.viewIncrement = viewIncrement;
+        this.count = count;
     }
 }
